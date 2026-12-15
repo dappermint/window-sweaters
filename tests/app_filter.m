@@ -14,6 +14,8 @@ struct fake_window { uint32_t wid; pid_t pid; const char* name; bool open; };
 static struct fake_window fake_windows[MAX_WINDOWS];
 static int fake_count;
 static uint32_t front_wid;
+static uint32_t ax_front_wid;
+static int ax_focus_lookups;
 static int notified_count;
 
 static struct fake_window* fake_find(uint32_t wid) {
@@ -77,6 +79,7 @@ static CFArrayRef mock_displays(int cid) { (void)cid; return NULL; }
 static uint64_t mock_display_space(int cid, CFStringRef display) { (void)cid; (void)display; return 1; }
 static uint64_t mock_space(int cid, uint32_t wid) { (void)cid; (void)wid; return 1; }
 static uint32_t mock_front(int cid) { (void)cid; return front_wid; }
+static uint32_t mock_ax_front(int cid) { (void)cid; ax_focus_lookups++; return ax_front_wid; }
 
 #define SLSMainConnectionID mock_cid
 #define SLSGetWindowOwner mock_owner
@@ -96,7 +99,7 @@ static uint32_t mock_front(int cid) { (void)cid; return front_wid; }
 #define SLSManagedDisplayGetCurrentSpace mock_display_space
 #define window_space_id mock_space
 #define get_front_window mock_front
-#define ax_get_front_window mock_front
+#define ax_get_front_window mock_ax_front
 #include "../src/windows.c"
 #undef proc_name
 #undef proc_pidpath

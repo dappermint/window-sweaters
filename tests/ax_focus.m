@@ -1,11 +1,13 @@
 // Exercise the real focus helper without sending messages to another app.
-#include <ApplicationServices/ApplicationServices.h>
+#import <AppKit/AppKit.h>
 #include <assert.h>
 #include <stdio.h>
 #include "../src/misc/extern.h"
 
 static Boolean mock_trusted(void);
-static Boolean mock_prompt(CFDictionaryRef options);
+#if defined(__MAC_27_3) && __MAC_OS_X_VERSION_MAX_ALLOWED >= __MAC_27_3
+static Boolean mock_target_trusted(CFDictionaryRef options);
+#endif
 static OSStatus mock_front(ProcessSerialNumber* psn);
 static CGError mock_connection(int cid, ProcessSerialNumber* psn, int* out);
 static CGError mock_pid(int cid, pid_t* out);
@@ -16,8 +18,14 @@ static CFTypeID mock_ax_type(void);
 static void mock_window(CFTypeRef window, uint32_t* wid);
 static void mock_release(CFTypeRef object);
 
+@interface MockRunningApplication : NSObject
+@property(copy) NSString* bundleIdentifier;
++ (instancetype)runningApplicationWithProcessIdentifier:(pid_t)pid;
+@end
+
+#define NSRunningApplication MockRunningApplication
 #define AXIsProcessTrusted mock_trusted
-#define AXIsProcessTrustedWithOptions mock_prompt
+#define AXIsProcessTrustedWithOptions mock_target_trusted
 #define _SLPSGetFrontProcess mock_front
 #define SLSGetConnectionIDForPSN mock_connection
 #define SLSConnectionGetPID mock_pid
@@ -27,11 +35,12 @@ static void mock_release(CFTypeRef object);
 #define AXUIElementGetTypeID mock_ax_type
 #define _AXUIElementGetWindow mock_window
 #define CFRelease mock_release
-#include "../src/misc/ax.h"
+#include "../src/ax.m"
 #undef CFRelease
+#undef NSRunningApplication
 
 enum fault {
-  NONE, PERMISSION_LOST, FRONT_MISSING, CONNECTION_MISSING, PID_FAILED,
+  NONE, PERMISSION_LOST, TARGET_MISSING, FRONT_MISSING, CONNECTION_MISSING, PID_FAILED,
   PID_MISSING, APP_MISSING, APP_TIMEOUT_FAILED, ATTRIBUTE_FAILED,
   ATTRIBUTE_FAILED_WITH_VALUE, WINDOW_MISSING, WRONG_TYPE,
   WINDOW_TIMEOUT_FAILED, WINDOW_ID_MISSING
@@ -39,17 +48,32 @@ enum fault {
 static enum fault fault;
 static CFTypeRef app_object, window_object;
 static int app_created, app_released, window_created, window_released;
-static int attributes, window_lookups, prompts, timeout_calls, front_calls;
-static bool app_bounded, window_bounded;
+static int attributes, window_lookups, target_checks, timeout_calls;
+static bool app_bounded, window_bounded, scoped;
 
-static Boolean mock_trusted(void) { return fault != PERMISSION_LOST; }
-static Boolean mock_prompt(CFDictionaryRef options) {
-  (void)options;
-  prompts++;
-  return false;
+@implementation MockRunningApplication
++ (instancetype)runningApplicationWithProcessIdentifier:(pid_t)pid {
+  assert(pid == 321);
+  MockRunningApplication* app = [self new];
+  app.bundleIdentifier = fault == TARGET_MISSING ? nil : @"com.example.editor";
+  return app;
 }
+@end
+
+static Boolean mock_trusted(void) {
+  assert(!scoped);
+  return fault != PERMISSION_LOST;
+}
+#if defined(__MAC_27_3) && __MAC_OS_X_VERSION_MAX_ALLOWED >= __MAC_27_3
+static Boolean mock_target_trusted(CFDictionaryRef options) {
+  assert(scoped && CFDictionaryGetCount(options) == 1);
+  assert(CFEqual(CFDictionaryGetValue(options, kAXTrustedCheckOptionTargetBundleIdentifier),
+                 CFSTR("com.example.editor")));
+  target_checks++;
+  return fault != PERMISSION_LOST;
+}
+#endif
 static OSStatus mock_front(ProcessSerialNumber* psn) {
-  front_calls++;
   psn->lowLongOfPSN = 123;
   return fault == FRONT_MISSING ? procNotFound : noErr;
 }
@@ -125,20 +149,34 @@ static void check(enum fault scenario, uint32_t expected, int expected_attribute
   assert(!app_object && !window_object);
   fault = scenario;
   app_created = app_released = window_created = window_released = 0;
-  attributes = window_lookups = prompts = timeout_calls = front_calls = 0;
+  attributes = window_lookups = target_checks = timeout_calls = 0;
   app_bounded = window_bounded = false;
   assert(ax_get_front_window(1) == expected);
   assert(attributes == expected_attributes && window_lookups == expected_lookups);
-  assert(timeout_calls == expected_timeouts && prompts == 0);
+  assert(timeout_calls == expected_timeouts);
   assert(app_created == app_released && window_created == window_released);
   assert(!app_object && !window_object);
-  if (scenario == PERMISSION_LOST) assert(front_calls == 0);
 }
 
 int main(void) {
+  if (@available(macOS 27.3, *)) {
+#if defined(__MAC_27_3) && __MAC_OS_X_VERSION_MAX_ALLOWED >= __MAC_27_3
+    scoped = true;
+#else
+    check(NONE, 0, 0, 0, 0);
+    puts("PASS: builds without per-app permission support skip AX on macOS 27.3");
+    return 0;
+#endif
+  }
   check(NONE, 42, 1, 1, 2);
+  if (scoped) assert(target_checks == 1);
   // Revocation must be checked even after an earlier successful focus lookup.
   check(PERMISSION_LOST, 0, 0, 0, 0);
+  if (scoped) {
+    assert(target_checks == 1);
+    check(TARGET_MISSING, 0, 0, 0, 0);
+    assert(target_checks == 0);
+  }
   check(FRONT_MISSING, 0, 0, 0, 0);
   check(CONNECTION_MISSING, 0, 0, 0, 0);
   check(PID_FAILED, 0, 0, 0, 0);
@@ -152,6 +190,6 @@ int main(void) {
   check(WINDOW_TIMEOUT_FAILED, 0, 1, 0, 2);
   check(WINDOW_ID_MISSING, 0, 1, 1, 2);
   check(NONE, 42, 1, 1, 2);
-  puts("PASS: bounded AX focus, revoked permission, failed/missing/wrong-type replies, reference cleanup");
+  puts("PASS: non-prompting AX focus checks, revoked permission, bounded calls and reference cleanup");
   return 0;
 }

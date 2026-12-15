@@ -8,7 +8,6 @@
 #include "mach.h"
 #include "parse.h"
 #include "misc/connection.h"
-#include "misc/ax.h"
 #include "misc/yabai.h"
 #include <stdio.h>
 #include <dlfcn.h>
@@ -96,6 +95,7 @@ static void message_handler(void* data, uint32_t len) {
     message += strlen(message) + 1;
   }
 
+  bool focus_changed = settings.ax_focus != g_settings.ax_focus;
   if (settings.apply_to > 0) {
     struct border* border = table_find(&g_windows, &settings.apply_to);
     if (border) {
@@ -144,6 +144,7 @@ static void message_handler(void* data, uint32_t len) {
   } else if (update_mask & BORDER_UPDATE_MASK_INACTIVE) {
     windows_update_inactive(&g_windows);
   }
+  if (focus_changed) windows_determine_and_focus_active_window(&g_windows);
 }
 
 // Called by the menu bar: feed one "key=value" through the same path a
@@ -223,7 +224,6 @@ int main(int argc, char** argv) {
 
   table_init(&g_settings.blacklist, 64, hash_blacklist, cmp_blacklist);
   table_init(&g_settings.whitelist, 64, hash_blacklist, cmp_blacklist);
-  g_settings.ax_focus = ax_check_trust(true);
 
   uint32_t update_mask = parse_settings(&g_settings, argc - 1, argv + 1);
   mach_port_t server_port = mach_get_bs_port(BS_NAME);
@@ -256,6 +256,7 @@ int main(int argc, char** argv) {
   // Otherwise each preference application repaints every existing window.
   if (!g_no_menu) knit_menubar_prepare();
   windows_add_existing_windows(&g_windows);
+  windows_determine_and_focus_active_window(&g_windows);
   windows_reconcile_start();
 
   mach_server_begin(&g_mach_server, message_handler);

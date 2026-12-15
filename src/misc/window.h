@@ -51,10 +51,10 @@ static inline uint32_t get_front_window(int cid) {
   uint64_t active_sid = get_active_space_id(cid);
   debug("Active space id: %d\n", active_sid);
 
-  ProcessSerialNumber psn;
-  _SLPSGetFrontProcess(&psn);
-  int target_cid;
-  SLSGetConnectionIDForPSN(cid, &psn, &target_cid);
+  ProcessSerialNumber psn = {0};
+  if (_SLPSGetFrontProcess(&psn) != noErr) return 0;
+  int target_cid = 0;
+  if (SLSGetConnectionIDForPSN(cid, &psn, &target_cid) != kCGErrorSuccess) return 0;
 
   uint64_t set_tags = 1;
   uint64_t clear_tags = 0;

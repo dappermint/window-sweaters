@@ -16,13 +16,15 @@ all: | bin
 	clang $(ARCHS) $(DEPLOY) -O3 -g -Isrc -fobjc-arc -c src/menubar.m -o bin/menubar.o
 	clang $(ARCHS) $(DEPLOY) -O3 -g -Isrc -fobjc-arc -c src/autoyarn.m -o bin/autoyarn.o
 	clang $(ARCHS) $(DEPLOY) -O3 -g -Isrc -fobjc-arc -c src/hidden.m -o bin/hidden.o
-	clang $(ARCHS) $(DEPLOY) -std=c99 -O3 -g -Isrc $(CFILES) bin/menubar.o bin/autoyarn.o bin/hidden.o -o bin/borders $(LIBS)
+	clang $(ARCHS) $(DEPLOY) -O3 -g -Isrc -fobjc-arc -c src/ax.m -o bin/ax.o
+	clang $(ARCHS) $(DEPLOY) -std=c99 -O3 -g -Isrc $(CFILES) bin/menubar.o bin/autoyarn.o bin/hidden.o bin/ax.o -o bin/borders $(LIBS)
 
 debug: | bin
 	clang -O0 -g -Isrc -fobjc-arc -c src/menubar.m -o bin/menubar.o
 	clang -O0 -g -Isrc -fobjc-arc -c src/autoyarn.m -o bin/autoyarn.o
 	clang -O0 -g -Isrc -fobjc-arc -c src/hidden.m -o bin/hidden.o
-	clang -std=c99 -O0 -g -DDEBUG -Isrc $(CFILES) bin/menubar.o bin/autoyarn.o bin/hidden.o -o bin/debug $(LIBS)
+	clang -O0 -g -Isrc -fobjc-arc -c src/ax.m -o bin/ax.o
+	clang -std=c99 -O0 -g -DDEBUG -Isrc $(CFILES) bin/menubar.o bin/autoyarn.o bin/hidden.o bin/ax.o -o bin/debug $(LIBS)
 
 bin:
 	mkdir bin
@@ -47,7 +49,7 @@ test: bin/render-test
 	clang -O1 -g -fobjc-arc -fsanitize=address,undefined -Isrc tests/app_filter.m src/hashtable.c -framework AppKit -o bin/app-filter-test
 	bin/app-filter-test
 	bin/render-test
-	clang -std=c99 -O1 -g -fsanitize=address,undefined -Isrc tests/ax_focus.c -framework ApplicationServices -o bin/ax-focus-test
+	clang -O1 -g -fobjc-arc -fsanitize=address,undefined -Isrc tests/ax_focus.m -framework AppKit -framework ApplicationServices -o bin/ax-focus-test
 	bin/ax-focus-test
 	clang -std=c99 -O1 -g -fobjc-arc -fsanitize=address,undefined -Isrc tests/menu.m src/hidden.m -framework Cocoa -framework UniformTypeIdentifiers -o bin/menu-test
 	bin/menu-test

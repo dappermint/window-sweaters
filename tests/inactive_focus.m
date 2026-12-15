@@ -8,6 +8,16 @@ int main(void) {
     struct border a = {.target_wid=11}, b = {.target_wid=12};
     table_add(&g_windows, &a.target_wid, &a);
     table_add(&g_windows, &b.target_wid, &b);
+    front_wid = 11;
+    ax_front_wid = 12;
+    windows_determine_and_focus_active_window(&g_windows);
+    assert(a.focused && !b.focused && ax_focus_lookups == 0);
+    g_settings.ax_focus = true;
+    windows_determine_and_focus_active_window(&g_windows);
+    assert(!a.focused && b.focused && ax_focus_lookups == 1);
+    ax_front_wid = 0;
+    windows_determine_and_focus_active_window(&g_windows);
+    assert(a.focused && !b.focused && ax_focus_lookups == 2);
     const char styles[] = {BORDER_STYLE_KNIT, BORDER_STYLE_ROUND,
                           BORDER_STYLE_ROUND_UNIFORM, BORDER_STYLE_SQUARE};
     for (int s=0;s<4;s++) for (int mode=0;mode<3;mode++) {

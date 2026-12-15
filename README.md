@@ -36,7 +36,7 @@ To leave an app bare, open **Apps** and untick it. Its windows lose their sweate
 
 **By App** gives each app its own sweater. **Zigzag** gives them all a softer, matching cream zigzag in colours taken from their icons. Try both and see what you like.
 
-If macOS asks for Accessibility access, enable Window Sweaters in **System Settings → Privacy & Security → Accessibility** so it can follow which window is focused.
+Window Sweaters uses the window order to follow focus by default. You can use it without granting Accessibility or System & App Protection Override.
 
 ## The sweaters
 
@@ -99,6 +99,16 @@ Names match app-name prefixes, ignoring capitalisation; the longest match wins. 
 
 If you like setting things up from the command line, Window Sweaters also runs an optional shell script at startup, if you have one at `~/.config/window-sweaters/sweatersrc` or `~/.sweatersrc`.
 
+### Optional focus tracking
+
+If the wrong window is highlighted in an app, you can opt into reading the focused window by passing `ax_focus=on` to the Window Sweaters executable, for example in your startup script:
+
+```sh
+"/Applications/Window Sweaters.app/Contents/MacOS/WindowSweaters" ax_focus=on
+```
+
+On macOS 27.3 or later, open **System Settings → Privacy & Security → System & App Protection Override**, add **Window Sweaters**, then use **Choose Apps** and set **At Any Time** for just the apps where you want this focus tracking. The per-app check requires a build made with the macOS 27.3 SDK or later. On macOS 27.0–27.2 the permission is called **Device Control and Data Access**. On macOS 26 and earlier it is called **Accessibility**. Window Sweaters falls back to window order whenever it cannot read focus.
+
 ## Taking it off
 
 Quit Window Sweaters from the yarn icon first. Then, if you installed it with Homebrew:
@@ -116,7 +126,7 @@ If you installed it by hand, drag **Window Sweaters.app** to the Trash, then del
 ~/Library/Preferences/local.knitborders.app.plist
 ```
 
-macOS remembers the Accessibility permission separately, so remove Window Sweaters from **System Settings → Privacy & Security → Accessibility** too.
+If you granted focus tracking access, you can remove Window Sweaters from the corresponding **Privacy & Security** list in System Settings.
 
 ## Contributing
 
