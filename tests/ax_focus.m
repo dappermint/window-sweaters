@@ -5,9 +5,7 @@
 #include "../src/misc/extern.h"
 
 static Boolean mock_trusted(void);
-#if defined(__MAC_27_3) && __MAC_OS_X_VERSION_MAX_ALLOWED >= __MAC_27_3
 static Boolean mock_target_trusted(CFDictionaryRef options);
-#endif
 static OSStatus mock_front(ProcessSerialNumber* psn);
 static CGError mock_connection(int cid, ProcessSerialNumber* psn, int* out);
 static CGError mock_pid(int cid, pid_t* out);
@@ -49,7 +47,8 @@ static enum fault fault;
 static CFTypeRef app_object, window_object;
 static int app_created, app_released, window_created, window_released;
 static int attributes, window_lookups, target_checks, timeout_calls;
-static bool app_bounded, window_bounded, scoped;
+static bool app_bounded, window_bounded;
+static CFStringRef target_option;
 
 @implementation MockRunningApplication
 + (instancetype)runningApplicationWithProcessIdentifier:(pid_t)pid {
@@ -61,18 +60,16 @@ static bool app_bounded, window_bounded, scoped;
 @end
 
 static Boolean mock_trusted(void) {
-  assert(!scoped);
+  assert(!target_option);
   return fault != PERMISSION_LOST;
 }
-#if defined(__MAC_27_3) && __MAC_OS_X_VERSION_MAX_ALLOWED >= __MAC_27_3
 static Boolean mock_target_trusted(CFDictionaryRef options) {
-  assert(scoped && CFDictionaryGetCount(options) == 1);
-  assert(CFEqual(CFDictionaryGetValue(options, kAXTrustedCheckOptionTargetBundleIdentifier),
+  assert(target_option && CFDictionaryGetCount(options) == 1);
+  assert(CFEqual(CFDictionaryGetValue(options, target_option),
                  CFSTR("com.example.editor")));
   target_checks++;
   return fault != PERMISSION_LOST;
 }
-#endif
 static OSStatus mock_front(ProcessSerialNumber* psn) {
   psn->lowLongOfPSN = 123;
   return fault == FRONT_MISSING ? procNotFound : noErr;
@@ -160,19 +157,15 @@ static void check(enum fault scenario, uint32_t expected, int expected_attribute
 
 int main(void) {
   if (@available(macOS 27.3, *)) {
-#if defined(__MAC_27_3) && __MAC_OS_X_VERSION_MAX_ALLOWED >= __MAC_27_3
-    scoped = true;
-#else
-    check(NONE, 0, 0, 0, 0);
-    puts("PASS: builds without per-app permission support skip AX on macOS 27.3");
-    return 0;
-#endif
+    const CFStringRef* option = dlsym(RTLD_DEFAULT, "kAXTrustedCheckOptionTargetBundleIdentifier");
+    assert(option && *option);
+    target_option = *option;
   }
   check(NONE, 42, 1, 1, 2);
-  if (scoped) assert(target_checks == 1);
+  if (target_option) assert(target_checks == 1);
   // Revocation must be checked even after an earlier successful focus lookup.
   check(PERMISSION_LOST, 0, 0, 0, 0);
-  if (scoped) {
+  if (target_option) {
     assert(target_checks == 1);
     check(TARGET_MISSING, 0, 0, 0, 0);
     assert(target_checks == 0);

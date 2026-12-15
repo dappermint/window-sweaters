@@ -107,7 +107,7 @@ If the wrong window is highlighted in an app, you can opt into reading the focus
 "/Applications/Window Sweaters.app/Contents/MacOS/WindowSweaters" ax_focus=on
 ```
 
-On macOS 27.3 or later, open **System Settings → Privacy & Security → System & App Protection Override**, add **Window Sweaters**, then use **Choose Apps** and set **At Any Time** for just the apps where you want this focus tracking. The per-app check requires a build made with the macOS 27.3 SDK or later. On macOS 27.0–27.2 the permission is called **Device Control and Data Access**. On macOS 26 and earlier it is called **Accessibility**. Window Sweaters falls back to window order whenever it cannot read focus.
+On macOS 27.3 or later, open **System Settings → Privacy & Security → System & App Protection Override**, add **Window Sweaters**, then use **Choose Apps** and set **At Any Time** for just the apps where you want this focus tracking. On macOS 27.0–27.2 the permission is called **Device Control and Data Access**. On macOS 26 and earlier it is called **Accessibility**. Window Sweaters falls back to window order whenever it cannot read focus.
 
 ## Taking it off
 

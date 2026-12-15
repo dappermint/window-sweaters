@@ -1,21 +1,20 @@
 #import <AppKit/AppKit.h>
 #include "misc/ax.h"
 #include "misc/extern.h"
+#include <dlfcn.h>
 
 extern void _AXUIElementGetWindow(CFTypeRef window, uint32_t* wid);
 
 static bool ax_can_read_focus(pid_t pid) {
   if (@available(macOS 27.3, *)) {
-#if defined(__MAC_27_3) && __MAC_OS_X_VERSION_MAX_ALLOWED >= __MAC_27_3
+    const CFStringRef* target_option = dlsym(RTLD_DEFAULT, "kAXTrustedCheckOptionTargetBundleIdentifier");
+    if (!target_option || !*target_option) return false;
     @autoreleasepool {
       NSString* bundle_id = [NSRunningApplication runningApplicationWithProcessIdentifier:pid].bundleIdentifier;
       if (!bundle_id.length) return false;
-      NSDictionary* options = @{(__bridge NSString*)kAXTrustedCheckOptionTargetBundleIdentifier: bundle_id};
+      NSDictionary* options = @{(__bridge NSString*)*target_option: bundle_id};
       return AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options);
     }
-#else
-    return false;
-#endif
   }
   return AXIsProcessTrusted();
 }
